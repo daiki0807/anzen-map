@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>安全マップ</title>
+<meta name="theme-color" content="#8bc34a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="安全マップ">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--g:#8bc34a;--gd:#4f7f1d;--ink:#222;--line:#d9d4c7}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:#f4f1ea;color:var(--ink);
+  font-family:'Hiragino Maru Gothic ProN','Hiragino Sans','BIZ UDPGothic','Noto Sans JP','Noto Sans CJK JP',sans-serif;
+  -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+header{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--g);flex-wrap:wrap}
+#title{flex:1 1 220px;min-width:160px;font:inherit;font-size:22px;font-weight:bold;padding:6px 10px;border:2px solid #fff;border-radius:10px;background:#f6fbef;color:#1b3a0e}
+.hb{min-height:44px;padding:6px 12px;border:none;border-radius:10px;background:#fff;font-size:16px;font-weight:bold;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.hb:active{transform:translateY(1px)}
+.hb:disabled{opacity:.45}
+#status{font-size:13px;color:#1b3a0e;min-width:7em;text-align:right}
+main{flex:1;display:flex;min-height:0}
+#mapArea{flex:1;position:relative;min-width:0;min-height:0}
+#wrap{position:absolute;inset:0;overflow:auto;background:#cfcabd;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage{position:relative;margin:8px auto}
+#mapImg{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;box-shadow:0 2px 8px rgba(0,0,0,.25);background:#fff}
+#ov{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+#hint{position:absolute;left:10px;top:10px;right:120px;pointer-events:none}
+#hint span{display:inline-block;background:rgba(255,255,255,.93);border-radius:10px;padding:6px 10px;font-size:15px;font-weight:bold;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+#zoomBox{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+#zoomBox button{width:48px;height:48px;border-radius:12px;border:none;background:#fff;font-size:22px;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#zoomBox button.small{font-size:13px}
+#selBar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:8px;background:#fff;padding:8px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#selBar.show{display:flex}
+#selBar button{min-height:48px;min-width:64px;padding:4px 12px;border-radius:10px;border:2px solid var(--line);background:#fafafa;font-size:16px;font-weight:bold}
+#selBar .danger{background:#ffebee;border-color:#e57373;color:#c62828}
+#empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:20px;text-align:center;background:#f4f1ea}
+#empty.show{display:flex}
+#empty p{font-size:20px;font-weight:bold;margin:0;line-height:1.6}
+.big{min-height:64px;padding:10px 26px;border:none;border-radius:16px;background:var(--gd);color:#fff;font-size:22px;font-weight:bold;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.big.sub{background:#fff;color:var(--ink);font-size:17px;min-height:52px}
+aside{width:310px;flex:none;overflow-y:auto;background:#fff;border-left:3px solid var(--line);padding:10px;-webkit-overflow-scrolling:touch}
+aside h3{margin:12px 2px 6px;font-size:16px}
+.tools{display:flex;gap:6px}
+.tool{flex:1;min-height:52px;border-radius:12px;border:3px solid var(--line);background:#fafafa;font-size:15px;font-weight:bold}
+.tool.on,.ent.on{border-color:#e65100;background:#fff3e0}
+#list{display:flex;flex-direction:column;gap:5px}
+.ent{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:4px 34px 4px 6px;border-radius:12px;border:3px solid var(--line);background:#fff;text-align:left;font-size:15px;font-weight:bold;line-height:1.3}
+.ent svg{flex:none}
+.del{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;background:#eee;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:14px;color:#c62828}
+#addCustom{width:100%;min-height:50px;margin-top:8px;border-radius:12px;border:3px dashed #9ccc65;background:#f1f8e9;font-size:16px;font-weight:bold}
+.sizeRow{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:bold}
+.sizeRow input{flex:1;height:32px}
+@media (max-width:780px),(orientation:portrait) and (max-width:1000px){
+  main{flex-direction:column}
+  aside{width:auto;height:40%;border-left:none;border-top:3px solid var(--line)}
+  #list{display:grid;grid-template-columns:1fr 1fr}
+  .ent{font-size:13px}
+}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.show{display:flex}
+.card{background:#fff;border-radius:18px;padding:18px;width:min(520px,100%);max-height:92vh;overflow:auto;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.card h2{margin:0 0 12px;font-size:20px}
+.card label.f{display:block;font-weight:bold;margin:12px 0 6px}
+.card input[type=text]{width:100%;font:inherit;font-size:20px;padding:8px 10px;border:2px solid var(--line);border-radius:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.btns button,.btns a{min-height:48px;padding:6px 18px;border-radius:12px;border:2px solid var(--line);background:#fafafa;font-size:17px;font-weight:bold;text-decoration:none;color:inherit;display:inline-flex;align-items:center}
+.btns .ok{background:var(--gd);border-color:var(--gd);color:#fff}
+.chip{min-height:44px;padding:4px 14px;border-radius:10px;border:3px solid var(--line);background:#fff;font-weight:bold}
+.chip.on{border-color:#e65100;background:#fff3e0}
+.sw{width:40px;height:40px;border-radius:50%;border:3px solid #ccc}
+.sw.on{border-color:#222;box-shadow:0 0 0 3px #ffcc80}
+#prev{display:flex;align-items:center;justify-content:center;height:80px;background:#f6f6f6;border-radius:12px;margin-top:12px}
+.menuList button{display:block;width:100%;min-height:52px;margin:6px 0;border-radius:12px;border:2px solid var(--line);background:#fafafa;font-size:17px;font-weight:bold;text-align:left;padding:6px 14px}
+.menuList .danger{color:#c62828;border-color:#e57373;background:#ffebee}
+#expImg{display:block;max-width:100%;max-height:55vh;margin:0 auto;border:1px solid #ccc}
+.note{font-size:14px;line-height:1.6;color:#555}
+.help li{margin:6px 0;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <input id="title" type="text" placeholder="〇〇の安全マップ" autocomplete="off" aria-label="マップの名前">
+  <label class="hb" for="fileImg" style="display:inline-flex;align-items:center">🗺 地図を入れる</label>
+  <button class="hb" id="undoBtn">↩ 元にもどす</button>
+  <button class="hb" id="expBtn">🖼 がぞうでほぞん</button>
+  <button class="hb" id="menuBtn">その他</button>
+  <span id="status"></span>
+</header>
+<input id="fileImg" type="file" accept="image/*" hidden>
+<input id="fileJson" type="file" accept=".json,application/json" hidden>
+<main>
+  <div id="mapArea">
+    <div id="wrap"><div id="stage"><img id="mapImg" alt=""><svg id="ov" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+    <div id="hint"><span id="hintText"></span></div>
+    <div id="zoomBox">
+      <button id="zIn" aria-label="大きく">＋</button>
+      <button id="zOut" aria-label="小さく">−</button>
+      <button id="zFit" class="small">全体</button>
+    </div>
+    <div id="selBar">
+      <button id="sSmall">小さく</button>
+      <button id="sBig">大きく</button>
+      <button id="sEdit">文字をなおす</button>
+      <button id="sDel" class="danger">🗑 けす</button>
+    </div>
+    <div id="empty">
+      <p>まず、校区の白地図の<br>しゃしんや画像を入れよう</p>
+      <label class="big" for="fileImg">🗺 白地図を入れる</label>
+      <button class="big sub" id="blankBtn">地図なし（白い紙）ではじめる</button>
+    </div>
+  </div>
+  <aside>
+    <div class="tools">
+      <button class="tool" id="toolSel">✋ えらぶ・<br>うごかす</button>
+      <button class="tool" id="toolText">あ 文字を<br>書く</button>
+    </div>
+    <h3>記号（はんれい）</h3>
+    <div id="list"></div>
+    <button id="addCustom">＋ じぶんで記号を作る</button>
+    <h3>これからおく記号の大きさ</h3>
+    <div class="sizeRow">小<input id="sizeK" type="range" min="0.5" max="2" step="0.1" value="1">大</div>
+  </aside>
+</main>
+
+<div class="modal" id="mText"><div class="card">
+  <h2>文字を書く</h2>
+  <input id="textIn" type="text" maxlength="30" placeholder="れい：見通しが悪い">
+  <div class="btns"><button data-close>やめる</button><button class="ok" id="textOk">OK</button></div>
+</div></div>
+
+<div class="modal" id="mCustom"><div class="card">
+  <h2>じぶんで記号を作る</h2>
+  <label class="f">形</label>
+  <div class="row" id="cShape">
+    <button class="chip" data-v="circle">● まる</button>
+    <button class="chip" data-v="square">■ しかく</button>
+    <button class="chip" data-v="line">― 線</button>
+    <button class="chip" data-v="dash">- - 点線</button>
+  </div>
+  <label class="f">色</label>
+  <div class="row" id="cColor"></div>
+  <div id="cTextWrap"><label class="f">中に書く文字（3文字まで・なくてもよい）</label>
+  <input id="cText" type="text" maxlength="3" placeholder="れい：犬"></div>
+  <label class="f">記号の意味</label>
+  <input id="cLabel" type="text" maxlength="30" placeholder="れい：犬がほえる家">
+  <div id="prev"></div>
+  <div class="btns"><button data-close>やめる</button><button class="ok" id="cOk">作る</button></div>
+</div></div>
+
+<div class="modal" id="mExp"><div class="card">
+  <h2>がぞうでほぞん</h2>
+  <img id="expImg" alt="できた安全マップ">
+  <p class="note">iPadは、がぞうを長おしして「"写真"に保存」でもほぞんできます。</p>
+  <div class="btns"><button data-close>とじる</button><a id="expDl" download>ダウンロード</a><button class="ok" id="expShare">送る・ほぞん</button></div>
+</div></div>
+
+<div class="modal" id="mMenu"><div class="card">
+  <h2>その他</h2>
+  <div class="menuList">
+    <button id="mHelp">❓ つかい方</button>
+    <button id="mBackup">💾 ほぞんファイルを書き出す（バックアップ）</button>
+    <button id="mRestore">📂 ほぞんファイルを読みこむ</button>
+    <button id="mReset" class="danger">🗑 はじめから作りなおす</button>
+  </div>
+  <p class="note">このマップは、この端末の中に自動でほぞんされます。ブラウザのデータをけしたり、べつの端末を使ったりすると見られなくなるので、ときどき「ほぞんファイルを書き出す」をしておくと安心です。</p>
+  <div class="btns"><button data-close>とじる</button></div>
+</div></div>
+
+<div class="modal" id="mHelpBox"><div class="card">
+  <h2>つかい方</h2>
+  <ol class="help">
+    <li>「🗺 地図を入れる」で、校区の白地図のしゃしんをえらぶ。</li>
+    <li>右の「記号」をえらんで、地図の上をタップすると記号がおける。</li>
+    <li>ガードレールや通学路は、記号をえらんでから指でなぞると線がかける。</li>
+    <li>「✋ えらぶ・うごかす」で記号をタップすると、うごかしたり、大きさをかえたり、けしたりできる。</li>
+    <li>「あ 文字を書く」で、地図の上に気づいたことを書ける。</li>
+    <li>まちがえたら「↩ 元にもどす」。</li>
+    <li>地図は指でドラッグすると動く。2本指で大きく・小さくできる。</li>
+    <li>できたら「🖼 がぞうでほぞん」。はんれいもいっしょに入る。</li>
+  </ol>
+  <div class="btns"><button data-close class="ok">わかった</button></div>
+</div></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const FONT = "'Hiragino Maru Gothic ProN','Hiragino Sans','BIZ UDPGothic','Noto Sans JP','Noto Sans CJK JP',sans-serif";
+const DEF = [
+  {key:'traffic', label:'交通りょうが多いので、とくに気をつける場所', shape:'circle', fill:'#f6a623', text:''},
+  {key:'hinan',   label:'さいがいの時のひなん場所', shape:'square', fill:'#2e8b3a', text:'ひ', color:'#fff'},
+  {key:'signal',  label:'しんごう', shape:'signal'},
+  {key:'k110',    label:'こども110番の家', shape:'rect110', fill:'#ffe14d', text:'110', color:'#c62828'},
+  {key:'koban',   label:'交番', shape:'circle', fill:'#ffe14d', text:'X', color:'#222'},
+  {key:'fire',    label:'しょうぼうしょ（出ちょう所）', shape:'circle', fill:'#ffe14d', text:'Y', color:'#222'},
+  {key:'guard',   label:'ガードレール', shape:'line', fill:'#e53935'},
+  {key:'school',  label:'学校', shape:'circle', fill:'#2e8b3a', text:'文', color:'#fff'},
+  {key:'souko',   label:'水ぼうそうこ', shape:'house'},
+  {key:'suimon',  label:'水門', shape:'gate'},
+  {key:'tsugaku', label:'通学路', shape:'line', fill:'#1e88e5', dash:true},
+];
+const COLORS = ['#e53935','#fb8c00','#fdd835','#43a047','#1e88e5','#8e24aa','#ec407a','#6d4c41','#9e9e9e','#ffffff'];
+
+let D = {v:1, title:'', imgW:0, imgH:0, items:[], custom:[]};
+let imgBlob = null, imgURL = null;
+let mode = 'select', cur = null, sel = null, zoom = 1, sizeK = 1;
+let hist = [];
+let g = null;              // いまの指・マウスの動き
+const ptrs = new Map();
+
+const wrap = $('#wrap'), stage = $('#stage'), ov = $('#ov'), mapImg = $('#mapImg');
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r1 = v => Math.round(v * 10) / 10;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const entries = () => DEF.concat(D.custom);
+const entry = k => entries().find(e => e.key === k) || {key:k, label:'（けした記号）', shape:'circle', fill:'#bbb', text:'?'};
+const base = () => Math.max(D.imgW, D.imgH) * 0.028;
+const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299*(n>>16) + 0.587*((n>>8)&255) + 0.114*(n&255)) / 255; };
+
+/* ---------- 記号の絵 ---------- */
+function txt(t, fs, col){
+  if (!t) return '';
+  return `<text x="0" y="0" dy="0.36em" text-anchor="middle" font-size="${r1(fs)}" font-weight="bold" fill="${col||'#222'}" font-family="${FONT}">${esc(t)}</text>`;
+}
+function fsFor(t, s){ const n = [...(t||'')].length; return s * (n >= 3 ? 0.4 : n === 2 ? 0.52 : 0.66); }
+function symSVG(e, s){
+  const sw = r1(Math.max(1, s * 0.06)), h = s / 2;
+  switch (e.shape) {
+    case 'circle':
+      return `<circle r="${r1(h)}" fill="${e.fill}" stroke="#333" stroke-width="${sw}"/>` + txt(e.text, fsFor(e.text, s), e.color);
+    case 'square':
+      return `<rect x="${r1(-h)}" y="${r1(-h)}" width="${r1(s)}" height="${r1(s)}" rx="${r1(s*0.12)}" fill="${e.fill}" stroke="#333" stroke-width="${sw}"/>` + txt(e.text, fsFor(e.text, s), e.color);
+    case 'rect110': {
+      const w = s * 1.5, hh = s * 0.95;
+      return `<rect x="${r1(-w/2)}" y="${r1(-hh/2)}" width="${r1(w)}" height="${r1(hh)}" rx="${r1(s*0.08)}" fill="${e.fill}" stroke="#333" stroke-width="${sw}"/>` + txt(e.text, hh * 0.62, e.color);
+    }
+    case 'signal':
+      return `<rect x="${r1(-s*0.8)}" y="${r1(-s*0.3)}" width="${r1(s*1.6)}" height="${r1(s*0.6)}" rx="${r1(s*0.3)}" fill="#37474f"/>` +
+        [['#1e88e5',-0.5],['#fdd835',0],['#e53935',0.5]].map(([c,x]) => `<circle cx="${r1(s*x)}" r="${r1(s*0.19)}" fill="${c}"/>`).join('');
+    case 'house':
+      return `<rect x="${r1(-s*0.42)}" y="${r1(-s*0.08)}" width="${r1(s*0.84)}" height="${r1(s*0.56)}" fill="#fff" stroke="#333" stroke-width="${sw}"/>` +
+        `<polygon points="${r1(-s*0.58)},${r1(-s*0.05)} 0,${r1(-s*0.55)} ${r1(s*0.58)},${r1(-s*0.05)}" fill="#cfd8dc" stroke="#333" stroke-width="${sw}" stroke-linejoin="round"/>` +
+        `<rect x="${r1(-s*0.12)}" y="${r1(s*0.15)}" width="${r1(s*0.24)}" height="${r1(s*0.33)}" fill="#90a4ae" stroke="#333" stroke-width="${r1(sw*0.7)}"/>`;
+    case 'gate':
+      return `<rect x="${r1(-s*0.6)}" y="${r1(-s*0.4)}" width="${r1(s*1.2)}" height="${r1(s*0.8)}" fill="#e3f2fd" stroke="#333" stroke-width="${sw}"/>` +
+        `<rect x="${r1(-s*0.6)}" y="${r1(-s*0.4)}" width="${r1(s*1.2)}" height="${r1(s*0.18)}" fill="#607d8b"/>` +
+        [-0.3,0,0.3].map(x => `<line x1="${r1(s*x)}" y1="${r1(-s*0.22)}" x2="${r1(s*x)}" y2="${r1(s*0.4)}" stroke="#333" stroke-width="${sw}"/>`).join('');
+    case 'line':
+      return `<line x1="${r1(-s*0.7)}" y1="0" x2="${r1(s*0.7)}" y2="0" stroke="${e.fill}" stroke-width="${r1(s*0.2)}" stroke-linecap="round"${e.dash ? ` stroke-dasharray="${r1(s*0.3)} ${r1(s*0.25)}"` : ''}/>`;
+  }
+  return '';
+}
+function lineSVG(e, pts, w){
+  return `<polyline points="${pts}" fill="none" stroke="${e.fill}" stroke-width="${r1(w)}" stroke-linecap="round" stroke-linejoin="round"${e.dash ? ` stroke-dasharray="${r1(w*2.2)} ${r1(w*1.8)}"` : ''}/>`;
+}
+function itemSVG(it){
+  if (it.t === 'stamp') {
+    return `<g class="it" data-id="${it.id}" transform="translate(${it.x} ${it.y})"><circle r="${r1(it.s*0.8)}" fill="transparent"/>${symSVG(entry(it.k), it.s)}</g>`;
+  }
+  if (it.t === 'line') {
+    const pts = it.pts.map(p => p[0] + ',' + p[1]).join(' ');
+    return `<g class="it" data-id="${it.id}"><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="${r1(Math.max(it.w*3, base()*0.6))}" stroke-linecap="round" stroke-linejoin="round"/>${lineSVG(entry(it.k), pts, it.w)}</g>`;
+  }
+  if (it.t === 'text') {
+    return `<g class="it" data-id="${it.id}" transform="translate(${it.x} ${it.y})"><text x="0" y="0" dy="0.36em" text-anchor="middle" font-size="${it.s}" font-weight="bold" fill="#111" stroke="#fff" stroke-width="${r1(it.s*0.22)}" stroke-linejoin="round" paint-order="stroke" font-family="${FONT}">${esc(it.txt)}</text></g>`;
+  }
+  return '';
+}
+
+/* ---------- 画面をかく ---------- */
+function render(){
+  ov.setAttribute('viewBox', `0 0 ${D.imgW || 1} ${D.imgH || 1}`);
+  let s = D.items.map(itemSVG).join('');
+  if (g && g.type === 'draw' && g.pts.length > 1) {
+    s += lineSVG(entry(cur), g.pts.map(p => p.join(',')).join(' '), base() * 0.18 * sizeK);
+  }
+  ov.innerHTML = s;
+  const it = sel && D.items.find(i => i.id === sel);
+  if (it) {
+    const el = ov.querySelector(`[data-id="${sel}"]`);
+    if (el) {
+      const b = el.getBBox();
+      const ox = it.t === 'line' ? 0 : it.x, oy = it.t === 'line' ? 0 : it.y;
+      const pad = base() * 0.2, sw = base() * 0.12;
+      ov.insertAdjacentHTML('beforeend', `<rect x="${r1(b.x+ox-pad)}" y="${r1(b.y+oy-pad)}" width="${r1(b.width+pad*2)}" height="${r1(b.height+pad*2)}" fill="none" stroke="#e65100" stroke-width="${r1(sw)}" stroke-dasharray="${r1(sw*3)} ${r1(sw*2)}" pointer-events="none"/>`);
+    }
+  } else sel = null;
+  $('#selBar').classList.toggle('show', !!it);
+  $('#sEdit').style.display = it && it.t === 'text' ? '' : 'none';
+}
+function renderPanel(){
+  $('#list').innerHTML = entries().map(e =>
+    `<button class="ent${mode === 'place' && cur === e.key ? ' on' : ''}" data-k="${e.key}">` +
+    `<svg viewBox="-30 -22 60 44" width="54" height="40" aria-hidden="true">${symSVG(e, 30)}</svg><span>${esc(e.label)}</span>` +
+    (e.custom ? `<i class="del" data-del="${e.key}" aria-label="この記号をけす">✕</i>` : '') + `</button>`).join('');
+  $('#toolSel').classList.toggle('on', mode === 'select');
+  $('#toolText').classList.toggle('on', mode === 'text');
+  let h = '';
+  if (mode === 'select') h = '記号をタップすると、うごかす・けすができるよ';
+  else if (mode === 'text') h = '文字を書きたい場所をタップしてね';
+  else { const e = entry(cur); h = e.shape === 'line' ? `指でなぞって「${e.label}」をかこう` : `「${e.label}」をおく場所をタップしてね`; }
+  $('#hintText').textContent = h;
+  $('#hint').style.display = D.imgW ? '' : 'none';
+}
+function setMode(m, k){ mode = m; cur = k || null; sel = null; renderPanel(); render(); }
+
+/* ---------- ほぞん（IndexedDB） ---------- */
+let dbp = null;
+function db(){
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const q = indexedDB.open('anzen-map', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('kv');
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+  return dbp;
+}
+async function put(k, v){
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction('kv', 'readwrite');
+    t.objectStore('kv').put(v, k);
+    t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+async function get(k){
+  const d = await db();
+  return new Promise((res, rej) => {
+    const q = d.transaction('kv').objectStore('kv').get(k);
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+}
+const setStatus = t => { $('#status').textContent = t; };
+let saveT = null;
+function changed(){ clearTimeout(saveT); setStatus('ほぞん中…'); saveT = setTimeout(saveNow, 400); }
+async function saveNow(){
+  clearTimeout(saveT); saveT = null;
+  try { await put('doc', JSON.parse(JSON.stringify(D))); setStatus('✓ ほぞんしました'); }
+  catch (err) { console.error(err); setStatus('⚠ ほぞんできませんでした'); }
+}
+async function saveImg(){
+  if (imgBlob) await put('img', {type: imgBlob.type, buf: await imgBlob.arrayBuffer()});
+  else await put('img', null);
+}
+const flush = () => { if (saveT) saveNow(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+window.addEventListener('pagehide', flush);
+
+/* ---------- 元にもどす ---------- */
+function snap(){ hist.push(JSON.stringify({items: D.items, custom: D.custom})); if (hist.length > 80) hist.shift(); updUndo(); }
+function undo(){
+  if (!hist.length) return;
+  const s = JSON.parse(hist.pop()); D.items = s.items; D.custom = s.custom; sel = null;
+  if (cur && !entries().some(e => e.key === cur)) setMode('select');
+  renderPanel(); render(); changed(); updUndo();
+}
+function updUndo(){ $('#undoBtn').disabled = !hist.length; }
+
+/* ---------- 地図の画像 ---------- */
+function loadImg(src){
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+async function fileToMap(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(url);
+    let w = img.naturalWidth, h = img.naturalHeight;
+    const k = Math.min(1, 2000 / Math.max(w, h));
+    w = Math.round(w * k); h = Math.round(h * k);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+    return {blob, w, h};
+  } finally { URL.revokeObjectURL(url); }
+}
+async function setMap(blob, w, h){
+  if (D.imgW && D.items.length && (D.imgW !== w || D.imgH !== h)) {
+    const kx = w / D.imgW, ky = h / D.imgH, ks = Math.max(w, h) / Math.max(D.imgW, D.imgH);
+    D.items.forEach(it => {
+      if (it.t === 'line') { it.pts = it.pts.map(p => [r1(p[0]*kx), r1(p[1]*ky)]); it.w = r1(it.w*ks); }
+      else { it.x = r1(it.x*kx); it.y = r1(it.y*ky); it.s = r1(it.s*ks); }
+    });
+  }
+  D.imgW = w; D.imgH = h; imgBlob = blob; hist = []; updUndo();
+  try { await saveImg(); } catch (err) { console.error(err); alert('地図の画像をほぞんできませんでした。画像が大きすぎるかもしれません。'); }
+  await saveNow();
+  await showMap(true);
+}
+async function showMap(fit){
+  if (imgURL) URL.revokeObjectURL(imgURL);
+  imgURL = URL.createObjectURL(imgBlob);
+  mapImg.src = imgURL;
+  try { await mapImg.decode(); } catch (e) {}
+  $('#empty').classList.remove('show');
+  if (fit || !zoom) zoom = fitZoom();
+  applyZoom(); renderPanel(); render();
+}
+function showEmpty(){ $('#empty').classList.add('show'); renderPanel(); }
+
+$('#fileImg').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (D.imgW && !confirm('地図を入れかえます。はった記号はそのままのこります。いいですか？')) return;
+  setStatus('読みこみ中…');
+  try { const m = await fileToMap(f); await setMap(m.blob, m.w, m.h); }
+  catch (err) { console.error(err); setStatus(''); alert('この画像は読みこめませんでした。JPEGやPNGの画像をえらんでください。'); }
+});
+$('#blankBtn').addEventListener('click', async () => {
+  const c = document.createElement('canvas'); c.width = 2000; c.height = 1400;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 2000, 1400);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  await setMap(blob, 2000, 1400);
+});
+
+/* ---------- ズーム ---------- */
+function fitZoom(){
+  const rc = wrap.getBoundingClientRect();
+  if (!D.imgW || !rc.width) return 1;
+  return Math.min((rc.width - 16) / D.imgW, (rc.height - 16) / D.imgH);
+}
+function applyZoom(){ stage.style.width = D.imgW * zoom + 'px'; stage.style.height = D.imgH * zoom + 'px'; }
+function setZoom(z, cx, cy){
+  if (!D.imgW) return;
+  const fz = fitZoom();
+  z = Math.max(fz * 0.6, Math.min(Math.max(fz * 8, 2), z));
+  const rc = wrap.getBoundingClientRect();
+  if (cx == null) { cx = rc.left + rc.width / 2; cy = rc.top + rc.height / 2; }
+  const sr = stage.getBoundingClientRect();
+  const ix = (cx - sr.left) / zoom, iy = (cy - sr.top) / zoom;
+  zoom = z; applyZoom();
+  const nr = stage.getBoundingClientRect();
+  wrap.scrollLeft += nr.left + ix * z - cx;
+  wrap.scrollTop += nr.top + iy * z - cy;
+}
+$('#zIn').onclick = () => setZoom(zoom * 1.4);
+$('#zOut').onclick = () => setZoom(zoom / 1.4);
+$('#zFit').onclick = () => { zoom = fitZoom(); applyZoom(); wrap.scrollLeft = 0; wrap.scrollTop = 0; };
+wrap.addEventListener('wheel', e => {
+  if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); }
+}, {passive: false});
+let rzT = null;
+window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (D.imgW && zoom < fitZoom() * 0.6) { zoom = fitZoom(); applyZoom(); } }, 200); });
+
+/* ---------- 指・マウスの操作 ---------- */
+function toImg(cx, cy){
+  const sr = stage.getBoundingClientRect();
+  return {x: (cx - sr.left) / sr.width * D.imgW, y: (cy - sr.top) / sr.height * D.imgH};
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function moveItem(it, dx, dy){
+  if (it.t === 'line') it.pts = it.pts.map(p => [r1(p[0] + dx), r1(p[1] + dy)]);
+  else { it.x = r1(it.x + dx); it.y = r1(it.y + dy); }
+}
+
+wrap.addEventListener('pointerdown', e => {
+  if (!D.imgW) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (ptrs.size === 2) {
+    if (g && g.type === 'drag' && g.snapped) { /* うごかした分はのこす */ changed(); }
+    const [a, b] = [...ptrs.values()];
+    g = {type: 'pinch', d0: Math.max(10, dist(a, b)), z0: zoom};
+    render(); return;
+  }
+  if (ptrs.size > 2) return;
+  const inMap = !!(e.target.closest && e.target.closest('#ov'));
+  const p = toImg(e.clientX, e.clientY);
+  g = {type: 'tap', sx: e.clientX, sy: e.clientY, sl: wrap.scrollLeft, st: wrap.scrollTop, p, moved: false, inMap};
+  if (!inMap) return;
+  if (mode === 'place' && entry(cur).shape === 'line') { g.type = 'draw'; g.pts = [[r1(p.x), r1(p.y)]]; return; }
+  if (mode === 'select') {
+    const el = e.target.closest('.it');
+    if (el) { sel = el.dataset.id; g.type = 'drag'; g.last = p; g.snapped = false; render(); }
+  }
+});
+wrap.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (!g) return;
+  if (g.type === 'pinch') {
+    if (ptrs.size < 2) return;
+    const [a, b] = [...ptrs.values()];
+    setZoom(g.z0 * dist(a, b) / g.d0, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    return;
+  }
+  if (g.type === 'none') return;
+  const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+  if (!g.moved && Math.hypot(dx, dy) > 8) g.moved = true;
+  if (g.type === 'draw') {
+    const p = toImg(e.clientX, e.clientY), last = g.pts[g.pts.length - 1];
+    if (Math.hypot(p.x - last[0], p.y - last[1]) > base() * 0.1) { g.pts.push([r1(p.x), r1(p.y)]); render(); }
+    return;
+  }
+  if (g.type === 'drag') {
+    if (!g.moved) return;
+    const it = D.items.find(i => i.id === sel); if (!it) return;
+    if (!g.snapped) { snap(); g.snapped = true; }
+    const p = toImg(e.clientX, e.clientY);
+    moveItem(it, p.x - g.last.x, p.y - g.last.y); g.last = p; render();
+    return;
+  }
+  if (g.type === 'tap' && g.moved) { wrap.scrollLeft = g.sl - dx; wrap.scrollTop = g.st - dy; }
+});
+function endPtr(e){
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (!g) return;
+  if (g.type === 'pinch' || g.type === 'none') { g = ptrs.size ? {type: 'none'} : null; return; }
+  if (e.type === 'pointercancel') { if (g.type === 'drag' && g.snapped) changed(); g = null; render(); return; }
+  const G = g; g = null;
+  if (G.type === 'draw') {
+    if (G.pts.length >= 2) { snap(); D.items.push({id: uid(), t: 'line', k: cur, pts: G.pts, w: r1(base() * 0.18 * sizeK)}); changed(); }
+    render(); return;
+  }
+  if (G.type === 'drag') { if (G.snapped) changed(); render(); return; }
+  if (G.type === 'tap' && !G.moved && G.inMap) {
+    if (mode === 'place') {
+      snap(); D.items.push({id: uid(), t: 'stamp', k: cur, x: r1(G.p.x), y: r1(G.p.y), s: r1(base() * sizeK)}); changed(); render();
+    } else if (mode === 'text') openText(null, G.p);
+    else if (mode === 'select') { sel = null; render(); }
+  }
+}
+wrap.addEventListener('pointerup', endPtr);
+wrap.addEventListener('pointercancel', endPtr);
+
+/* ---------- えらんだ記号の操作 ---------- */
+function selItem(){ return D.items.find(i => i.id === sel); }
+function resizeSel(k){
+  const it = selItem(); if (!it) return;
+  snap();
+  if (it.t === 'line') it.w = r1(Math.max(base() * 0.04, it.w * k));
+  else it.s = r1(Math.max(base() * 0.25, Math.min(base() * 6, it.s * k)));
+  changed(); render();
+}
+function delSel(){
+  if (!selItem()) return;
+  snap(); D.items = D.items.filter(i => i.id !== sel); sel = null; changed(); render();
+}
+$('#sSmall').onclick = () => resizeSel(1 / 1.2);
+$('#sBig').onclick = () => resizeSel(1.2);
+$('#sDel').onclick = delSel;
+$('#sEdit').onclick = () => { const it = selItem(); if (it && it.t === 'text') openText(it); };
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea')) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); delSel(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+});
+
+/* ---------- 文字 ---------- */
+let textTarget = null;
+function openText(it, p){
+  textTarget = it ? {it} : {p};
+  $('#textIn').value = it ? it.txt : '';
+  open('#mText'); setTimeout(() => $('#textIn').focus(), 50);
+}
+function textOk(){
+  const v = $('#textIn').value.trim(); close('#mText');
+  if (!textTarget) return;
+  if (textTarget.it) {
+    snap();
+    if (v) textTarget.it.txt = v; else D.items = D.items.filter(i => i !== textTarget.it);
+  } else if (v) {
+    snap(); const p = textTarget.p;
+    D.items.push({id: uid(), t: 'text', x: r1(p.x), y: r1(p.y), txt: v, s: r1(base() * 0.75 * sizeK)});
+  }
+  textTarget = null; changed(); render();
+}
+$('#textOk').onclick = textOk;
+$('#textIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) textOk(); });
+
+/* ---------- パネル ---------- */
+$('#toolSel').onclick = () => setMode('select');
+$('#toolText').onclick = () => setMode('text');
+$('#list').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d) {
+    e.stopPropagation();
+    const k = d.dataset.del, n = D.items.filter(i => i.k === k).length;
+    if (!confirm(n ? `この記号をけします。地図にはった同じ記号（${n}こ）もけします。いいですか？` : 'この記号をけします。いいですか？')) return;
+    snap(); D.custom = D.custom.filter(c => c.key !== k); D.items = D.items.filter(i => i.k !== k);
+    if (cur === k) mode = 'select', cur = null;
+    changed(); renderPanel(); render(); return;
+  }
+  const b = e.target.closest('.ent'); if (b) setMode('place', b.dataset.k);
+});
+$('#sizeK').addEventListener('input', e => { sizeK = +e.target.value; });
+
+/* ---------- じぶんで記号 ---------- */
+let cz = {shape: 'circle', fill: '#e53935'};
+$('#cColor').innerHTML = COLORS.map(c => `<button class="sw" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
+function cPrev(){
+  document.querySelectorAll('#cShape .chip').forEach(b => b.classList.toggle('on', b.dataset.v === cz.shape));
+  document.querySelectorAll('#cColor .sw').forEach(b => b.classList.toggle('on', b.dataset.c === cz.fill));
+  const isLine = cz.shape === 'line' || cz.shape === 'dash';
+  $('#cTextWrap').style.display = isLine ? 'none' : '';
+  $('#prev').innerHTML = `<svg viewBox="-40 -30 80 60" width="96" height="72">${symSVG(cEntry(), 44)}</svg>`;
+}
+function cEntry(){
+  const isLine = cz.shape === 'line' || cz.shape === 'dash';
+  return isLine ? {shape: 'line', fill: cz.fill === '#ffffff' ? '#9e9e9e' : cz.fill, dash: cz.shape === 'dash'}
+    : {shape: cz.shape, fill: cz.fill, text: $('#cText').value.trim(), color: lum(cz.fill) > 0.6 ? '#222' : '#fff'};
+}
+$('#cShape').onclick = e => { const b = e.target.closest('.chip'); if (b) { cz.shape = b.dataset.v; cPrev(); } };
+$('#cColor').onclick = e => { const b = e.target.closest('.sw'); if (b) { cz.fill = b.dataset.c; cPrev(); } };
+$('#cText').addEventListener('input', cPrev);
+$('#addCustom').onclick = () => { cz = {shape: 'circle', fill: '#e53935'}; $('#cText').value = ''; $('#cLabel').value = ''; cPrev(); open('#mCustom'); };
+$('#cOk').onclick = () => {
+  const label = $('#cLabel').value.trim();
+  if (!label) { alert('記号の意味を書いてね'); $('#cLabel').focus(); return; }
+  snap();
+  const e = Object.assign(cEntry(), {key: 'c' + uid(), label, custom: true});
+  D.custom.push(e); close('#mCustom'); changed(); setMode('place', e.key);
+};
+
+/* ---------- がぞうで書き出し ---------- */
+function wrapText(s, n){ const a = [...s], out = []; for (let i = 0; i < a.length; i += n) out.push(a.slice(i, i + n).join('')); return out; }
+function legendSVG(x0, y0, w, fs){
+  const used = entries().filter(e => D.items.some(i => i.k === e.key));
+  if (!used.length) return {svg: '', h: 0};
+  const n = Math.max(4, Math.floor((w - fs * 4.2) / fs));
+  let y = y0 + fs * 0.6, body = '';
+  body += `<text x="${r1(x0 + fs*0.6)}" y="${r1(y + fs*0.6)}" dy="0.36em" font-size="${r1(fs*1.1)}" font-weight="bold" font-family="${FONT}" fill="#222">はんれい</text>`;
+  y += fs * 1.9;
+  used.forEach(e => {
+    const lines = wrapText(e.label, n), rowH = Math.max(fs * 2.2, lines.length * fs * 1.3 + fs * 0.8);
+    body += `<g transform="translate(${r1(x0 + fs*1.9)} ${r1(y + rowH/2)})">${symSVG(e, fs * 1.6)}</g>`;
+    lines.forEach((l, i) => {
+      body += `<text x="${r1(x0 + fs*3.8)}" y="${r1(y + rowH/2 + (i - (lines.length-1)/2) * fs * 1.3)}" dy="0.36em" font-size="${r1(fs)}" font-family="${FONT}" fill="#222">${esc(l)}</text>`;
+    });
+    y += rowH;
+  });
+  const h = y - y0 + fs * 0.4;
+  return {svg: `<rect x="${r1(x0)}" y="${r1(y0)}" width="${r1(w)}" height="${r1(h)}" rx="${r1(fs*0.5)}" fill="#fff" stroke="#333" stroke-width="${r1(fs*0.08)}"/>` + body, h};
+}
+let expBlob = null, expURL = null;
+async function exportPNG(){
+  if (!D.imgW) { alert('さきに地図を入れてね'); return; }
+  sel = null; render();
+  setStatus('がぞうを作っています…');
+  try {
+    const W = D.imgW, H = D.imgH, fs = Math.max(W, H) * 0.02, titleH = fs * 3.2, legW = fs * 15, pad = fs * 0.8;
+    const leg = legendSVG(W + pad, titleH + pad, legW - pad * 2, fs);
+    const CW = Math.round(W + (leg.h ? legW : 0)), CH = Math.round(titleH + Math.max(H, leg.h + pad * 2));
+    const title = D.title.trim() || '安全マップ';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}">` +
+      `<rect x="0" y="0" width="${CW}" height="${r1(titleH)}" fill="#8bc34a"/>` +
+      `<text x="${r1(fs*0.8)}" y="${r1(titleH/2)}" dy="0.36em" font-size="${r1(fs*1.7)}" font-weight="bold" font-family="${FONT}" fill="#1b3a0e">${esc(title)}</text>` +
+      `<g transform="translate(0 ${r1(titleH)})">${D.items.map(itemSVG).join('')}</g>${leg.svg}</svg>`;
+    const c = document.createElement('canvas'); c.width = CW; c.height = CH;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, CW, CH);
+    x.drawImage(mapImg, 0, titleH, W, H);
+    const over = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+    x.drawImage(over, 0, 0, CW, CH);
+    expBlob = await new Promise(r => c.toBlob(r, 'image/png'));
+    if (expURL) URL.revokeObjectURL(expURL);
+    expURL = URL.createObjectURL(expBlob);
+    $('#expImg').src = expURL;
+    $('#expDl').href = expURL;
+    $('#expDl').download = fname(title) + '.png';
+    const f = new File([expBlob], fname(title) + '.png', {type: 'image/png'});
+    $('#expShare').style.display = navigator.canShare && navigator.canShare({files: [f]}) ? '' : 'none';
+    setStatus('✓ ほぞんしました');
+    open('#mExp');
+  } catch (err) { console.error(err); setStatus(''); alert('がぞうを作れませんでした。'); }
+}
+const fname = t => t.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40) || '安全マップ';
+$('#expBtn').onclick = exportPNG;
+$('#expShare').onclick = async () => {
+  const title = D.title.trim() || '安全マップ';
+  try { await navigator.share({files: [new File([expBlob], fname(title) + '.png', {type: 'image/png'})], title}); }
+  catch (err) { if (err.name !== 'AbortError') alert('送れませんでした。「ダウンロード」をためしてね。'); }
+};
+
+/* ---------- バックアップ ---------- */
+function blobToDataURL(b){ return new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); }); }
+$('#mBackup').onclick = async () => {
+  const data = Object.assign({}, D, {app: 'anzen-map', image: imgBlob ? await blobToDataURL(imgBlob) : null});
+  const b = new Blob([JSON.stringify(data)], {type: 'application/json'});
+  const d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${fname(D.title.trim() || '安全マップ')}_${ymd}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  close('#mMenu');
+};
+$('#mRestore').onclick = () => $('#fileJson').click();
+$('#fileJson').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    if (o.app !== 'anzen-map' || !Array.isArray(o.items)) throw new Error('format');
+    if (!confirm('いまのマップを、このほぞんファイルの中身に入れかえます。いいですか？')) return;
+    D = {v: 1, title: o.title || '', imgW: o.imgW || 0, imgH: o.imgH || 0, items: o.items, custom: o.custom || []};
+    imgBlob = o.image ? await (await fetch(o.image)).blob() : null;
+    hist = []; updUndo(); setMode('select');
+    $('#title').value = D.title;
+    await saveImg(); await saveNow();
+    close('#mMenu');
+    if (imgBlob && D.imgW) await showMap(true); else { D.imgW = D.imgH = 0; showEmpty(); render(); }
+  } catch (err) { console.error(err); alert('このファイルは読みこめませんでした。'); }
+});
+$('#mReset').onclick = async () => {
+  if (!confirm('地図も記号も、ぜんぶけして、はじめから作りなおします。いいですか？')) return;
+  D = {v: 1, title: '', imgW: 0, imgH: 0, items: [], custom: []}; imgBlob = null; hist = []; updUndo();
+  $('#title').value = ''; mapImg.removeAttribute('src');
+  await saveImg(); await saveNow();
+  close('#mMenu'); setMode('select'); showEmpty();
+};
+$('#mHelp').onclick = () => { close('#mMenu'); open('#mHelpBox'); };
+
+/* ---------- モーダル ---------- */
+function open(s){ $(s).classList.add('show'); }
+function close(s){ $(s).classList.remove('show'); }
+document.querySelectorAll('.modal').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('show'); });
+});
+$('#menuBtn').onclick = () => open('#mMenu');
+$('#undoBtn').onclick = undo;
+$('#title').addEventListener('input', e => { D.title = e.target.value; changed(); });
+
+/* ---------- はじめ ---------- */
+(async () => {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  try {
+    const d = await get('doc');
+    if (d) D = Object.assign(D, d);
+    const im = await get('img');
+    if (im && im.buf) imgBlob = new Blob([im.buf], {type: im.type});
+    setStatus(d ? '✓ 読みこみました' : '');
+  } catch (err) { console.error(err); setStatus('⚠ この端末ではほぞんできないかもしれません'); }
+  $('#title').value = D.title || '';
+  updUndo();
+  if (imgBlob && D.imgW) await showMap(true); else { D.imgW = D.imgH = 0; showEmpty(); }
+  renderPanel(); render();
+})();
+})();
+</script>
+</body>
+</html>
